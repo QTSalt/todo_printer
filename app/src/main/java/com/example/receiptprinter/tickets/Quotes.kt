@@ -1,0 +1,30 @@
+package com.example.receiptprinter.tickets
+
+/** Random motivational line printed on each individual TODO ticket. */
+val motivationalQuotes: List<String> = listOf(
+    "Progress beats perfection every single time.",
+    "Start now; momentum will handle the rest.",
+    "One finished task is worth ten planned ones.",
+    "Your future self is rooting for today's effort.",
+    "Small wins build remarkable lives.",
+    "Every checkmark is proof you're moving forward.",
+    "Focus on the next step, not the whole staircase.",
+    "Done is the fuel for tomorrow's motivation.",
+    "Consistency quietly outperforms intensity.",
+    "The hardest part is starting—do that first.",
+    "You don't need more time; you need the next action.",
+    "A little progress today compounds into big results.",
+    "Every distraction you resist is an investment in your goals.",
+    "Show up today, even if you can't be perfect.",
+    "Finish what matters before chasing what's easy.",
+    "Discipline creates the freedom you're working toward.",
+    "Keep the promise you made to yourself today.",
+    "Success is built one completed task at a time.",
+    "The next five minutes can change your whole day.",
+    "Momentum begins with a single decision.",
+    "Your goals deserve today's attention.",
+    "Make today count, even in small ways.",
+    "Every completed task is a vote for the person you're becoming.",
+    "Keep going—the results are catching up.",
+    "Today's effort is tomorrow's advantage.",
+)

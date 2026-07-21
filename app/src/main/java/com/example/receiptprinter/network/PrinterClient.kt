@@ -81,11 +81,40 @@ fun UserPrintRequest.toPubSubJson(): String {
     return json.toString()
 }
 
-/** Small builder helper so callers don't have to touch the generated proto API directly. */
-fun buildTodoPrintRequest(userName: String, header: String, items: List<String>): UserPrintRequest =
+/** Generic builder for MENU / GROCERY_LIST / ASCII tickets: one combined ticket, items as-is. */
+fun buildPrintRequest(
+    userName: String,
+    ticketType: UserPrintRequest.TicketType,
+    header: String,
+    items: List<String>,
+): UserPrintRequest =
+    UserPrintRequest.newBuilder()
+        .setUserName(userName)
+        .setTicketType(ticketType)
+        .setHeader(header)
+        .addAllListItems(items)
+        .build()
+
+/**
+ * TODO tickets print one physical ticket per item (see TodoTicketForm), each
+ * with a random motivational quote up top and random ASCII art at the
+ * bottom. Since the UserPrintRequest proto has no dedicated fields for
+ * those, they're encoded positionally into listItems as [quote, item,
+ * asciiArt] -- raspberry-pi/subscriber.py's print_ticket() decodes this
+ * same convention on the receiving end.
+ */
+fun buildTodoTicketRequest(
+    userName: String,
+    header: String,
+    item: String,
+    quote: String,
+    asciiArt: String,
+): UserPrintRequest =
     UserPrintRequest.newBuilder()
         .setUserName(userName)
         .setTicketType(UserPrintRequest.TicketType.TODO)
         .setHeader(header)
-        .addAllListItems(items)
+        .addListItems(quote)
+        .addListItems(item)
+        .addListItems(asciiArt)
         .build()

@@ -1,0 +1,16 @@
+[Unit]
+Description=Pub/Sub -> USB thermal printer subscriber
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=pi
+WorkingDirectory=/home/pi/todo-printer/raspberry-pi
+EnvironmentFile=/home/pi/todo-printer/raspberry-pi/subscriber.env
+ExecStart=/home/pi/todo-printer/raspberry-pi/.venv/bin/python subscriber.py
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,12 @@
+{
+  "name": "printer-relay",
+  "version": "1.0.0",
+  "description": "HTTP Cloud Function that relays a serialized UserPrintRequest proto from the Android app to Pub/Sub.",
+  "main": "index.js",
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@google-cloud/pubsub": "^4.9.0"
+  }
+}

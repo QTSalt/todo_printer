@@ -1,0 +1,6 @@
+# Copy this file to env-vars.yaml (gitignored, keeps the real secret out of
+# git) and fill in real values, then deploy with --env-vars-file=env-vars.yaml
+# instead of --set-env-vars=... — avoids comma/quoting issues on the command
+# line entirely.
+PUBSUB_TOPIC: "PrintRequest"
+API_KEY: "REPLACE_WITH_YOUR_SHARED_SECRET"

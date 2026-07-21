@@ -1,0 +1,20 @@
+syntax = "proto3";
+
+// Java-only codegen options: purely cosmetic for Java/Kotlin output, they
+// do not change the wire format, so codegen for other languages (e.g. the
+// Raspberry Pi side) is unaffected.
+option java_package = "com.example.receiptprinter.proto";
+option java_multiple_files = true;
+
+message UserPrintRequest {
+  string user_name = 1;
+  enum TicketType {
+    TODO = 0;
+    MENU = 1;
+    GROCERY_LIST = 2;
+    ASCII = 3;
+  }
+  TicketType ticket_type = 2;
+  string header = 3;
+  repeated string list_items = 4;
+}

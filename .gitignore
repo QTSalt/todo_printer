@@ -1,0 +1,23 @@
+*.iml
+.gradle
+/local.properties
+/.idea/caches
+/.idea/libraries
+/.idea/modules.xml
+/.idea/workspace.xml
+/.idea/navEditor.xml
+/.idea/assetWizardSettings.xml
+.DS_Store
+/build
+/captures
+.externalNativeBuild
+.cxx
+local.properties
+
+# Real secrets for the Cloud Function deploy — see env-vars.example.yaml
+cloud-function/printer-relay/env-vars.yaml
+
+# Real Pi-side config/credentials — see the .example files in raspberry-pi/
+raspberry-pi/subscriber.env
+raspberry-pi/*.json
+raspberry-pi/.venv/

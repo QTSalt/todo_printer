@@ -1,0 +1,8 @@
+# udev rule so the printer-subscriber service (running as an unprivileged
+# user) can open the USB printer without root/sudo.
+#
+# Replace idVendor/idProduct with your printer's real IDs (from `lsusb`),
+# then install with:
+#   sudo cp 99-thermal-printer.rules /etc/udev/rules.d/
+#   sudo udevadm control --reload-rules && sudo udevadm trigger
+SUBSYSTEM=="usb", ATTRS{idVendor}=="0000", ATTRS{idProduct}=="0000", MODE="0666", GROUP="plugdev"

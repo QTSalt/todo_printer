@@ -1,3 +1,4 @@
 google-cloud-pubsub>=2.21.0
 python-escpos>=3.1
 pyusb>=1.2.1
+Pillow>=10.0.0

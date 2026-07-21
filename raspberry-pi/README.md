@@ -54,6 +54,19 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
+ASCII art tickets are rendered to a bitmap and printed as an image (the
+printer's own codepage can't display the Braille characters the art uses as
+text — they'd come out as `?`). That needs a monospace font with Braille
+glyphs on the Pi:
+
+```bash
+sudo apt install -y fonts-dejavu-core
+```
+
+If you're on an 80mm printer instead of the default 58mm/32-column
+assumption, set `PRINTER_IMAGE_WIDTH_PX=576` in `subscriber.env` (step 5)
+so the art isn't rendered narrower than the paper.
+
 ## 4. Find your printer's USB IDs
 
 Plug the printer into the Pi via USB, then:

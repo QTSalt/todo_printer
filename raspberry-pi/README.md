@@ -54,14 +54,12 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-ASCII art tickets are rendered to a bitmap and printed as an image (the
+ASCII art tickets are rendered to a bitmap and printed as an image — the
 printer's own codepage can't display the Braille characters the art uses as
-text — they'd come out as `?`). That needs a monospace font with Braille
-glyphs on the Pi:
-
-```bash
-sudo apt install -y fonts-dejavu-core
-```
+text (`?`), and even fonts that can draw Unicode may be missing those exact
+glyphs (solid boxes instead of the art). `subscriber.py` decodes the
+Braille dot bits itself and draws the bitmap directly, so no extra font
+package is needed.
 
 If you're on an 80mm printer instead of the default 58mm/32-column
 assumption, set `PRINTER_IMAGE_WIDTH_PX=576` in `subscriber.env` (step 5)

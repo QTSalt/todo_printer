@@ -17,11 +17,13 @@ For TODO tickets specifically, the Android app sends one message per item
 (one physical ticket each), with listItems positionally encoding
 [quote, item, asciiArt] -- see print_ticket() below.
 
-ASCII art (TODO's asciiArt field, and ASCII-type tickets) is rendered to a
-bitmap and sent via printer.image() rather than printer.text() -- see
-render_art_image()/print_art(). This requires a monospace TTF with Braille
-glyph coverage (DejaVu Sans Mono, installed via `fonts-dejavu-core`) since
-the printer's own codepage can't display those characters as text.
+ASCII art (TODO's asciiArt field, and ASCII-type tickets) is Unicode
+Braille-pattern-block text, decoded bit-by-bit into a 1-bit bitmap and sent
+via printer.image() rather than printer.text() -- see
+render_art_image()/print_art(). This is done by hand rather than via a font
+because the printer's own codepage can't display Braille characters as text
+at all, and fonts that lack Braille glyphs render them as solid placeholder
+boxes instead of failing loudly.
 
 See README.md in this directory for GCP subscription setup, USB
 permissions, and running this as a systemd service.
@@ -33,7 +35,7 @@ import sys
 
 from escpos.printer import Usb
 from google.cloud import pubsub_v1
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("printer-subscriber")
@@ -46,18 +48,17 @@ SUBSCRIPTION_ID = os.environ.get("PUBSUB_SUBSCRIPTION", "print-request-sub")
 USB_VENDOR_ID = int(os.environ.get("PRINTER_USB_VENDOR_ID", "0x0000"), 16)
 USB_PRODUCT_ID = int(os.environ.get("PRINTER_USB_PRODUCT_ID", "0x0000"), 16)
 
-# Art is rendered to a bitmap at this pixel width before printing (see
+# Art is rendered to a bitmap at up to this pixel width before printing (see
 # render_art_image()). 384px matches the common 32-column / 58mm thermal
 # printer; if you have an 80mm printer, bump this to 576 via the
 # PRINTER_IMAGE_WIDTH_PX env var.
 IMAGE_WIDTH_PX = int(os.environ.get("PRINTER_IMAGE_WIDTH_PX", "384"))
 
-# Monospace TTF used to render art. DejaVu Sans Mono ships on Raspberry Pi OS
-# (package fonts-dejavu-core) and, unlike the printer's own codepage, covers
-# the Unicode Braille Pattern block (U+2800-U+28FF) used by the ASCII art.
-ART_FONT_PATH = os.environ.get(
-    "ASCII_ART_FONT_PATH", "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf"
-)
+# Each Braille Pattern character (U+2800-U+28FF) encodes a 2-wide x 4-tall
+# grid of binary "pixels" in its low 8 bits -- this list maps bit index to
+# (row, col) within that grid, per the Unicode Braille dot numbering.
+BRAILLE_BASE = 0x2800
+BRAILLE_DOT_POSITIONS = [(0, 0), (1, 0), (2, 0), (0, 1), (1, 1), (2, 1), (3, 0), (3, 1)]
 
 
 def open_printer() -> Usb:
@@ -66,42 +67,51 @@ def open_printer() -> Usb:
 
 def render_art_image(art: str) -> Image.Image:
     """
-    Renders multi-line text (typically the Braille-based ASCII art) to a
-    1-bit bitmap sized to IMAGE_WIDTH_PX, shrinking the font as needed so
-    the widest line fits. Most ESC/POS thermal printers only understand a
-    single-byte codepage (e.g. CP437) when printing text, so Braille/Unicode
-    characters come out as "?" -- printing a raster image instead sidesteps
-    the codepage entirely.
+    Renders Braille-pattern-block "ASCII art" to a 1-bit bitmap by decoding
+    each character's dot bits directly (see BRAILLE_DOT_POSITIONS) rather
+    than drawing it as text with a font.
+
+    This matters for two reasons: most ESC/POS thermal printers only
+    understand a single-byte codepage (e.g. CP437) in text mode, so Braille
+    characters print as "?" there -- and even a font capable of *drawing*
+    Unicode text may not have glyphs for this specific block, in which case
+    it silently substitutes its ".notdef" placeholder, which is why this
+    printed as solid rectangles instead of the art. Decoding the dot bits
+    ourselves sidesteps both: no codepage, no font, no missing glyphs.
     """
     lines = art.splitlines() or [""]
-    font_size = 14
-    font = ImageFont.truetype(ART_FONT_PATH, font_size)
-    scratch = ImageDraw.Draw(Image.new("L", (1, 1)))
+    max_cols = max((len(line) for line in lines), default=1) or 1
 
-    def max_width() -> int:
-        return max(scratch.textbbox((0, 0), line, font=font)[2] for line in lines)
-
-    while max_width() > IMAGE_WIDTH_PX and font_size > 4:
-        font_size -= 1
-        font = ImageFont.truetype(ART_FONT_PATH, font_size)
-
-    line_height = scratch.textbbox((0, 0), "Mg", font=font)[3] + 2
-    img_width = max(max_width(), 1)
-    img_height = line_height * len(lines) + 4
+    # Each character is 2 dot-columns wide; size dots so the widest line
+    # fills IMAGE_WIDTH_PX without exceeding it.
+    dot_px = max(1, IMAGE_WIDTH_PX // (max_cols * 2))
+    cell_w, cell_h = dot_px * 2, dot_px * 4
+    art_width = max_cols * cell_w
+    img_height = max(len(lines) * cell_h, 1)
 
     img = Image.new("1", (IMAGE_WIDTH_PX, img_height), color=1)  # 1 = white bg
     draw = ImageDraw.Draw(img)
-    x = max((IMAGE_WIDTH_PX - img_width) // 2, 0)
-    y = 2
-    for line in lines:
-        draw.text((x, y), line, font=font, fill=0)  # 0 = black ink
-        y += line_height
+    x_offset = max((IMAGE_WIDTH_PX - art_width) // 2, 0)
+
+    for row_index, line in enumerate(lines):
+        y0 = row_index * cell_h
+        for col_index, ch in enumerate(line):
+            code = ord(ch) - BRAILLE_BASE
+            if not (0 <= code <= 0xFF):
+                continue  # not a Braille pattern char (e.g. stray whitespace)
+            x0 = x_offset + col_index * cell_w
+            for bit, (dr, dc) in enumerate(BRAILLE_DOT_POSITIONS):
+                if code & (1 << bit):
+                    x, y = x0 + dc * dot_px, y0 + dr * dot_px
+                    draw.rectangle([x, y, x + dot_px - 1, y + dot_px - 1], fill=0)
+
     return img
 
 
 def print_art(printer: Usb, art: str) -> None:
     """Prints art as a centered bitmap; falls back to raw text (which may
-    render as "?" for non-codepage characters) if image rendering fails."""
+    render as "?" or blank for non-codepage characters) if image rendering
+    or printing fails for some other reason (e.g. a hardware/driver issue)."""
     try:
         img = render_art_image(art)
         printer.set(align="center")

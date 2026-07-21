@@ -4,12 +4,22 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -33,9 +43,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewScreenSizes
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.receiptprinter.network.PrinterClient
 import com.example.receiptprinter.network.buildPrintRequest
 import com.example.receiptprinter.network.buildTodoTicketRequest
@@ -195,10 +208,10 @@ fun TicketFormScreen(
         TextButton(onClick = onBack) { Text("< Back") }
         Text(ticketType.label(), style = MaterialTheme.typography.titleLarge)
 
-        if (ticketType == UserPrintRequest.TicketType.TODO) {
-            TodoTicketForm()
-        } else {
-            GenericTicketForm(ticketType)
+        when (ticketType) {
+            UserPrintRequest.TicketType.TODO -> TodoTicketForm()
+            UserPrintRequest.TicketType.ASCII -> AsciiTicketForm()
+            else -> GenericTicketForm(ticketType)
         }
     }
 }
@@ -278,7 +291,119 @@ fun TodoTicketForm() {
     status?.let { Text(it) }
 }
 
-/** MENU / GROCERY_LIST / ASCII: one combined ticket, items sent as-is. */
+/**
+ * ASCII: a horizontally scrolling gallery of the built-in artworks (tap a
+ * thumbnail to select it, with a larger readable preview below), then one
+ * ticket sent with just that single artwork as the ticket body.
+ */
+@Composable
+fun AsciiTicketForm() {
+    var userName by rememberSaveable { mutableStateOf("Quinn") }
+    var header by rememberSaveable { mutableStateOf("") }
+    var selectedIndex by rememberSaveable { mutableStateOf(0) }
+    var status by rememberSaveable { mutableStateOf<String?>(null) }
+    var isSending by rememberSaveable { mutableStateOf(false) }
+
+    val printerClient = remember { PrinterClient() }
+    val scope = rememberCoroutineScope()
+
+    OutlinedTextField(
+        value = userName,
+        onValueChange = { userName = it },
+        label = { Text("User name") },
+        modifier = Modifier.fillMaxWidth()
+    )
+    OutlinedTextField(
+        value = header,
+        onValueChange = { header = it },
+        label = { Text("Ticket header") },
+        modifier = Modifier.fillMaxWidth()
+    )
+
+    Text("Pick an artwork", style = MaterialTheme.typography.titleMedium)
+
+    LazyRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        itemsIndexed(asciiArtPieces) { index, art ->
+            val selected = index == selectedIndex
+            Card(
+                onClick = { selectedIndex = index },
+                colors = CardDefaults.cardColors(
+                    containerColor = if (selected) {
+                        MaterialTheme.colorScheme.primaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.surfaceVariant
+                    }
+                ),
+                border = if (selected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
+                modifier = Modifier
+                    .width(140.dp)
+                    .height(170.dp)
+            ) {
+                Column(modifier = Modifier.padding(6.dp)) {
+                    Text("#${index + 1}", style = MaterialTheme.typography.labelSmall)
+                    Text(
+                        text = art,
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 3.sp,
+                        lineHeight = 3.sp,
+                        maxLines = 28,
+                        overflow = TextOverflow.Clip
+                    )
+                }
+            }
+        }
+    }
+
+    Text("Preview", style = MaterialTheme.typography.titleMedium)
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = asciiArtPieces[selectedIndex],
+            fontFamily = FontFamily.Monospace,
+            fontSize = 7.sp,
+            lineHeight = 7.sp,
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 220.dp)
+                .verticalScroll(rememberScrollState())
+                .padding(8.dp)
+        )
+    }
+
+    Button(
+        onClick = {
+            val request = buildPrintRequest(
+                userName = userName,
+                ticketType = UserPrintRequest.TicketType.ASCII,
+                header = header,
+                items = listOf(asciiArtPieces[selectedIndex]),
+            )
+            isSending = true
+            status = null
+            scope.launch {
+                when (val result = printerClient.send(request)) {
+                    is PrinterClient.SendResult.Success ->
+                        status = "Sent! ${result.messageId.orEmpty()}"
+                    is PrinterClient.SendResult.Failure ->
+                        status = "Failed: ${result.message}"
+                }
+                isSending = false
+            }
+        },
+        enabled = !isSending,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Text(if (isSending) "Sending..." else "Send to printer")
+    }
+    if (isSending) {
+        CircularProgressIndicator()
+    }
+    status?.let { Text(it) }
+}
+
+/** MENU / GROCERY_LIST: one combined ticket, items sent as-is. */
 @Composable
 fun GenericTicketForm(ticketType: UserPrintRequest.TicketType) {
     var userName by rememberSaveable { mutableStateOf("Quinn") }

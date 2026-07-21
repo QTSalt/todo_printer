@@ -5,12 +5,10 @@ package com.example.receiptprinter.tickets
  * the bottom of each individual TODO ticket.
  *
  * Caveat: most ESC/POS thermal printers only support a single-byte codepage
- * (e.g. CP437), not arbitrary Unicode. If this prints as garbled characters
- * or blank space instead of the art, the fix is rendering it to a bitmap
- * (e.g. with Pillow, using a font that covers the Braille Patterns block)
- * and sending it via python-escpos's printer.image(...) instead of
- * printer.text(...) -- raster images render correctly regardless of the
- * printer's codepage support. See raspberry-pi/subscriber.py.
+ * (e.g. CP437), not arbitrary Unicode, so this can't be sent as plain text.
+ * raspberry-pi/subscriber.py decodes each character's Braille dot bits by
+ * hand and renders them into a bitmap sent via printer.image(...) instead
+ * of printer.text(...) -- see render_art_image() there.
  */
 val asciiArtPieces: List<String> = listOf(
     """
